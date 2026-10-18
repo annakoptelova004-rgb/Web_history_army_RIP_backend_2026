@@ -1,0 +1,404 @@
+basePath: /
+definitions:
+  handler.LoginRequest:
+    properties:
+      login:
+        example: anna_lab4
+        type: string
+      password:
+        example: Lab4Test2026!
+        type: string
+    type: object
+  handler.MilitaryBranchSerializer:
+    properties:
+      created_at:
+        type: string
+      creator_id:
+        type: integer
+      description:
+        type: string
+      food:
+        type: integer
+      formed_at:
+        type: string
+      id:
+        type: integer
+      image:
+        type: string
+      is_creator:
+        type: integer
+      liked:
+        type: integer
+      name:
+        type: string
+      speed_plain:
+        type: integer
+      video:
+        type: string
+    type: object
+  handler.RegisterUserRequest:
+    properties:
+      login:
+        example: anna_new
+        type: string
+      password:
+        example: Password123
+        type: string
+    type: object
+host: localhost:8081
+info:
+  contact: {}
+  description: API проекта «Армейский марш».
+  title: Army March API
+  version: "1.0"
+paths:
+  /api/login:
+    post:
+      consumes:
+      - application/json
+      description: Проверяет логин и пароль и возвращает JWT-токен.
+      parameters:
+      - description: Данные для входа
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handler.LoginRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Вход пользователя
+      tags:
+      - auth
+  /api/logout:
+    post:
+      description: Отзывает текущий JWT-токен через Redis.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Выход пользователя
+      tags:
+      - auth
+  /api/military_branches:
+    get:
+      description: Возвращает список военных веток. Можно фильтровать по скорости.
+      parameters:
+      - description: Скорость передвижения
+        in: query
+        name: speed
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/handler.MilitaryBranchSerializer'
+            type: array
+        "400":
+          description: Неверное значение скорости
+          schema:
+            additionalProperties: true
+            type: object
+        "500":
+          description: Ошибка сервера
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Получить список военных веток
+      tags:
+      - military_branches
+    post:
+      consumes:
+      - multipart/form-data
+      description: Создаёт черновик и при необходимости загружает изображение и видео.
+      parameters:
+      - description: Название военной ветки
+        in: formData
+        name: name
+        required: true
+        type: string
+      - description: Изображение
+        in: formData
+        name: image
+        type: file
+      - description: Видео
+        in: formData
+        name: video
+        type: file
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Создать черновик военной ветки
+      tags:
+      - military_branches
+  /api/military_branches/{id}:
+    delete:
+      description: Удаляет доступную текущему пользователю запись.
+      parameters:
+      - description: ID военной ветки
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Удалить военную ветку
+      tags:
+      - military_branches
+    get:
+      description: Возвращает одну военную ветку. При next=true возвращает следующую.
+      parameters:
+      - description: ID военной ветки
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Получить следующую ветку
+        in: query
+        name: next
+        type: boolean
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Получить военную ветку по ID
+      tags:
+      - military_branches
+    put:
+      consumes:
+      - multipart/form-data
+      description: Публикует черновик текущего пользователя.
+      parameters:
+      - description: ID военной ветки
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Описание военной ветки
+        in: formData
+        name: description
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Опубликовать военную ветку
+      tags:
+      - military_branches
+  /api/military_branches/{id}/like:
+    post:
+      description: Параметр like=0 отменяет лайк.
+      parameters:
+      - description: ID военной ветки
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 0 — отменить лайк
+        in: query
+        name: like
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties: true
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Поставить или отменить лайк
+      tags:
+      - military_branches
+  /api/military_branches/draft:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Получить свой черновик
+      tags:
+      - military_branches
+  /api/military_branches/feed:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties: true
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Получить ленту военных веток
+      tags:
+      - military_branches
+  /api/users:
+    post:
+      consumes:
+      - application/json
+      description: Создаёт пользователя с уникальным логином и паролем не короче 8
+        символов.
+      parameters:
+      - description: Данные регистрации
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handler.RegisterUserRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "409":
+          description: Conflict
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Регистрация пользователя
+      tags:
+      - auth
+schemes:
+- http
+securityDefinitions:
+  BearerAuth:
+    in: header
+    name: Authorization
+    type: apiKey
+swagger: "2.0"

@@ -76,6 +76,16 @@ func (h *Handler) GetMilitaryBranches(c *gin.Context) {
 	})
 }
 
+// GetMilitaryBranchesAPI godoc
+// @Summary Получить список военных веток
+// @Description Возвращает список военных веток. Можно фильтровать по скорости.
+// @Tags military_branches
+// @Produce json
+// @Param speed query integer false "Скорость передвижения"
+// @Success 200 {array} MilitaryBranchSerializer
+// @Failure 400 {object} map[string]interface{} "Неверное значение скорости"
+// @Failure 500 {object} map[string]interface{} "Ошибка сервера"
+// @Router /api/military_branches [get]
 func (h *Handler) GetMilitaryBranchesAPI(c *gin.Context) {
 	speedText := c.Query("speed")
 
@@ -285,6 +295,19 @@ func (h *Handler) PublishMilitaryBranch(c *gin.Context) {
 	c.Redirect(302, "/military_branch")
 }
 
+// PublishMilitaryBranchAPI godoc
+// @Summary Опубликовать военную ветку
+// @Description Публикует черновик текущего пользователя.
+// @Tags military_branches
+// @Accept multipart/form-data
+// @Produce json
+// @Param id path integer true "ID военной ветки"
+// @Param description formData string false "Описание военной ветки"
+// @Success 200 {object} map[string]interface{}
+// @Failure 401 {object} map[string]interface{}
+// @Failure 404 {object} map[string]interface{}
+// @Security BearerAuth
+// @Router /api/military_branches/{id} [put]
 func (h *Handler) PublishMilitaryBranchAPI(c *gin.Context) {
 	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
 	if err != nil {
@@ -295,13 +318,33 @@ func (h *Handler) PublishMilitaryBranchAPI(c *gin.Context) {
 		return
 	}
 
+	userIDValue, ok := c.Get("userID")
+	if !ok {
+		c.JSON(401, gin.H{
+			"status":  "fail",
+			"message": "Пользователь не авторизован",
+		})
+		return
+	}
+
+	currentUserID, ok := userIDValue.(int64)
+	if !ok {
+		c.JSON(401, gin.H{
+			"status":  "fail",
+			"message": "Некорректный ID пользователя",
+		})
+		return
+	}
+
 	description := c.PostForm("description")
 
-	err = h.repository.PublishMilitaryBranch(id, description, 0, 0)
+	err = h.repository.PublishMilitaryBranchForUser(
+		id, currentUserID, description, 0, 0,
+	)
 	if err != nil {
-		c.JSON(400, gin.H{
+		c.JSON(404, gin.H{
 			"status":  "fail",
-			"message": err.Error(),
+			"message": "Черновик не найден или недоступен для публикации",
 		})
 		return
 	}
@@ -341,6 +384,17 @@ func (h *Handler) DeleteMilitaryBranch(c *gin.Context) {
 	c.Redirect(302, "/military_branch")
 }
 
+// DeleteMilitaryBranchAPI godoc
+// @Summary Удалить военную ветку
+// @Description Удаляет доступную текущему пользователю запись.
+// @Tags military_branches
+// @Produce json
+// @Param id path integer true "ID военной ветки"
+// @Success 200 {object} map[string]interface{}
+// @Failure 401 {object} map[string]interface{}
+// @Failure 404 {object} map[string]interface{}
+// @Security BearerAuth
+// @Router /api/military_branches/{id} [delete]
 func (h *Handler) DeleteMilitaryBranchAPI(c *gin.Context) {
 	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
 	if err != nil {
@@ -351,10 +405,28 @@ func (h *Handler) DeleteMilitaryBranchAPI(c *gin.Context) {
 		return
 	}
 
-	if err := h.repository.DeleteMilitaryBranch(id); err != nil {
-		c.JSON(500, gin.H{
+	userIDValue, ok := c.Get("userID")
+	if !ok {
+		c.JSON(401, gin.H{
 			"status":  "fail",
-			"message": err.Error(),
+			"message": "Пользователь не авторизован",
+		})
+		return
+	}
+
+	currentUserID, ok := userIDValue.(int64)
+	if !ok {
+		c.JSON(401, gin.H{
+			"status":  "fail",
+			"message": "Некорректный ID пользователя",
+		})
+		return
+	}
+
+	if err := h.repository.DeleteMilitaryBranchForUser(id, currentUserID); err != nil {
+		c.JSON(404, gin.H{
+			"status":  "fail",
+			"message": "Запись не найдена или недоступна для удаления",
 		})
 		return
 	}
@@ -365,6 +437,20 @@ func (h *Handler) DeleteMilitaryBranchAPI(c *gin.Context) {
 	})
 }
 
+// CreateMilitaryBranchAPI godoc
+// @Summary Создать черновик военной ветки
+// @Description Создаёт черновик и при необходимости загружает изображение и видео.
+// @Tags military_branches
+// @Accept multipart/form-data
+// @Produce json
+// @Param name formData string true "Название военной ветки"
+// @Param image formData file false "Изображение"
+// @Param video formData file false "Видео"
+// @Success 201 {object} map[string]interface{}
+// @Failure 400 {object} map[string]interface{}
+// @Failure 401 {object} map[string]interface{}
+// @Security BearerAuth
+// @Router /api/military_branches [post]
 func (h *Handler) CreateMilitaryBranchAPI(c *gin.Context) {
 	name := c.PostForm("name")
 
@@ -376,7 +462,25 @@ func (h *Handler) CreateMilitaryBranchAPI(c *gin.Context) {
 		return
 	}
 
-	branch, err := h.repository.CreateMilitaryBranch(name, ds.CurrentUserID)
+	userIDValue, ok := c.Get("userID")
+	if !ok {
+		c.JSON(401, gin.H{
+			"status":  "fail",
+			"message": "Пользователь не авторизован",
+		})
+		return
+	}
+
+	currentUserID, ok := userIDValue.(int64)
+	if !ok {
+		c.JSON(401, gin.H{
+			"status":  "fail",
+			"message": "Некорректный ID пользователя",
+		})
+		return
+	}
+
+	branch, err := h.repository.CreateMilitaryBranch(name, currentUserID)
 	if err != nil {
 		c.JSON(500, gin.H{
 			"status":  "fail",
@@ -451,9 +555,35 @@ func (h *Handler) CreateMilitaryBranchAPI(c *gin.Context) {
 	})
 }
 
+// GetMilitaryBranchDraftAPI godoc
+// @Summary Получить свой черновик
+// @Tags military_branches
+// @Produce json
+// @Success 200 {object} map[string]interface{}
+// @Failure 401 {object} map[string]interface{}
+// @Failure 404 {object} map[string]interface{}
+// @Security BearerAuth
+// @Router /api/military_branches/draft [get]
 func (h *Handler) GetMilitaryBranchDraftAPI(c *gin.Context) {
-	branch, err := h.repository.GetMilitaryBranchDraft(ds.CurrentUserID)
+	userIDValue, ok := c.Get("userID")
+	if !ok {
+		c.JSON(401, gin.H{
+			"status":  "fail",
+			"message": "Пользователь не авторизован",
+		})
+		return
+	}
 
+	currentUserID, ok := userIDValue.(int64)
+	if !ok {
+		c.JSON(401, gin.H{
+			"status":  "fail",
+			"message": "Некорректный ID пользователя",
+		})
+		return
+	}
+
+	branch, err := h.repository.GetMilitaryBranchDraft(currentUserID)
 	if err != nil {
 		c.JSON(404, gin.H{
 			"status":  "fail",
@@ -468,7 +598,33 @@ func (h *Handler) GetMilitaryBranchDraftAPI(c *gin.Context) {
 	})
 }
 
+// GetMilitaryFeedAPI godoc
+// @Summary Получить ленту военных веток
+// @Tags military_branches
+// @Produce json
+// @Success 200 {object} map[string]interface{}
+// @Failure 401 {object} map[string]interface{}
+// @Security BearerAuth
+// @Router /api/military_branches/feed [get]
 func (h *Handler) GetMilitaryFeedAPI(c *gin.Context) {
+	userIDValue, ok := c.Get("userID")
+	if !ok {
+		c.JSON(401, gin.H{
+			"status":  "fail",
+			"message": "Пользователь не авторизован",
+		})
+		return
+	}
+
+	currentUserID, ok := userIDValue.(int64)
+	if !ok {
+		c.JSON(401, gin.H{
+			"status":  "fail",
+			"message": "Некорректный ID пользователя",
+		})
+		return
+	}
+
 	branches, err := h.repository.GetMilitaryBranches()
 	if err != nil {
 		c.JSON(500, gin.H{
@@ -478,12 +634,45 @@ func (h *Handler) GetMilitaryFeedAPI(c *gin.Context) {
 		return
 	}
 
+	result := make([]MilitaryBranchSerializer, 0, len(branches))
+
+	for _, branch := range branches {
+		item := NewMilitaryBranchSerializer(branch)
+
+		liked, err := h.repository.IsLiked(currentUserID, branch.ID)
+		if err != nil {
+			c.JSON(500, gin.H{
+				"status":  "fail",
+				"message": err.Error(),
+			})
+			return
+		}
+
+		item.Liked = 0
+		if liked {
+			item.Liked = 1
+		}
+
+		result = append(result, item)
+	}
+
 	c.JSON(200, gin.H{
 		"status": "success",
-		"data":   branches,
+		"data":   result,
 	})
 }
 
+// GetMilitaryBranchAPI godoc
+// @Summary Получить военную ветку по ID
+// @Description Возвращает одну военную ветку. При next=true возвращает следующую.
+// @Tags military_branches
+// @Produce json
+// @Param id path integer true "ID военной ветки"
+// @Param next query boolean false "Получить следующую ветку"
+// @Success 200 {object} map[string]interface{}
+// @Failure 400 {object} map[string]interface{}
+// @Failure 404 {object} map[string]interface{}
+// @Router /api/military_branches/{id} [get]
 func (h *Handler) GetMilitaryBranchAPI(c *gin.Context) {
 	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
 	if err != nil {
@@ -527,6 +716,18 @@ func (h *Handler) GetMilitaryBranchAPI(c *gin.Context) {
 	})
 }
 
+// LikeMilitaryBranchAPI godoc
+// @Summary Поставить или отменить лайк
+// @Description Параметр like=0 отменяет лайк.
+// @Tags military_branches
+// @Produce json
+// @Param id path integer true "ID военной ветки"
+// @Param like query integer false "0 — отменить лайк"
+// @Success 200 {object} map[string]interface{}
+// @Failure 401 {object} map[string]interface{}
+// @Failure 500 {object} map[string]interface{}
+// @Security BearerAuth
+// @Router /api/military_branches/{id}/like [post]
 func (h *Handler) LikeMilitaryBranchAPI(c *gin.Context) {
 	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
 	if err != nil {
@@ -537,11 +738,23 @@ func (h *Handler) LikeMilitaryBranchAPI(c *gin.Context) {
 		return
 	}
 
+	// Получаем ID авторизованного пользователя из JWT
+	userID, ok := c.Get("userID")
+	if !ok {
+		c.JSON(401, gin.H{
+			"status":  "fail",
+			"message": "Пользователь не авторизован",
+		})
+		return
+	}
+
+	currentUserID := userID.(int64)
+
 	likeValue := c.Query("like")
 
-	// like=   0 — отменить лайк
+	// like=0 — отменить лайк
 	if likeValue == "0" {
-		if err := h.repository.DeleteLike(ds.CurrentUserID, id); err != nil {
+		if err := h.repository.DeleteLike(currentUserID, id); err != nil {
 			c.JSON(500, gin.H{
 				"status":  "fail",
 				"message": err.Error(),
@@ -556,9 +769,9 @@ func (h *Handler) LikeMilitaryBranchAPI(c *gin.Context) {
 		return
 	}
 
-	// like  1 — поставить лайк
+	// Поставить лайк
 	like := &ds.MilitaryBranchLike{
-		UserID:           ds.CurrentUserID,
+		UserID:           currentUserID,
 		MilitaryBranchID: id,
 	}
 
@@ -575,50 +788,34 @@ func (h *Handler) LikeMilitaryBranchAPI(c *gin.Context) {
 		"data":   like,
 	})
 }
-
-func (h *Handler) RegisterUserAPI(c *gin.Context) {
-	var user ds.User
-
-	if err := c.ShouldBindJSON(&user); err != nil {
-		c.JSON(400, gin.H{
-			"status":  "fail",
-			"message": "Некорректные данные",
-		})
-		return
-	}
-
-	if err := h.repository.CreateUser(&user); err != nil {
-		c.JSON(500, gin.H{
-			"status":  "fail",
-			"message": err.Error(),
-		})
-		return
-	}
-
-	c.JSON(200, gin.H{
-		"status": "success",
-		"data":   user,
-	})
-}
-
 func (h *Handler) RegisterHandler(r *gin.Engine) {
 	// Старые HTML-маршруты
 	r.GET("/military_branch", h.GetMilitaryBranches)
 	r.GET("/army", h.GetArmy)
 	r.GET("/new_army", h.GetNewArmy)
-	// API
+
+	// Публичное API
 	r.GET("/api/military_branches", h.GetMilitaryBranchesAPI)
-	r.GET("/api/military_branches/draft", h.GetMilitaryBranchDraftAPI)
-	r.GET("/api/military_branches/feed", h.GetMilitaryFeedAPI)
 	r.GET("/api/military_branches/:id", h.GetMilitaryBranchAPI)
-
-	r.DELETE("/api/military_branches/:id", h.DeleteMilitaryBranchAPI)
-
-	r.POST("/api/military_branches/:id/like", h.LikeMilitaryBranchAPI)
-	r.POST("/api/military_branches", h.CreateMilitaryBranchAPI)
 	r.POST("/api/users", h.RegisterUserAPI)
+	r.POST("/api/login", h.AuthAPI)
 
-	r.PUT("/api/military_branches/:id", h.PublishMilitaryBranchAPI)
+	// API, требующее авторизации
+	r.GET("/api/military_branches/draft",
+		AuthWithRedisMiddleware(), h.GetMilitaryBranchDraftAPI)
+	r.GET("/api/military_branches/feed",
+		AuthWithRedisMiddleware(), h.GetMilitaryFeedAPI)
+	r.POST("/api/logout",
+		AuthWithRedisMiddleware(), h.LogoutAPI)
+	r.DELETE("/api/military_branches/:id",
+		AuthWithRedisMiddleware(), h.DeleteMilitaryBranchAPI)
+	r.POST("/api/military_branches/:id/like",
+		AuthWithRedisMiddleware(), h.LikeMilitaryBranchAPI)
+	r.POST("/api/military_branches",
+		AuthWithRedisMiddleware(), h.CreateMilitaryBranchAPI)
+	r.PUT("/api/military_branches/:id",
+		AuthWithRedisMiddleware(), h.PublishMilitaryBranchAPI)
+
 	// Старые HTML-действия
 	r.POST("/new_army", h.CreateMilitaryBranch)
 	r.POST("/publish_army", h.PublishMilitaryBranch)

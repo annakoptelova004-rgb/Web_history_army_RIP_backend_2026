@@ -30,8 +30,12 @@ type MilitaryBranchRepository interface {
 
 	DeleteMilitaryBranch(id int64) error
 	GetLikesCount(militaryBranchID int64) (int, error)
+	IsLiked(userID int64, militaryBranchID int64) (bool, error)
 	CreateLike(like *ds.MilitaryBranchLike) error
 	DeleteLike(userID int64, militaryBranchID int64) error
 	CreateUser(user *ds.User) error
+	GetUserByLogin(login string) (*ds.User, error)
 	GetNextMilitaryBranch(id int64) (*ds.MilitaryBranch, error)
+	PublishMilitaryBranchForUser(id int64, creatorID int64, description string, speedPlain int, food int) error
+	DeleteMilitaryBranchForUser(id int64, creatorID int64) error
 }

@@ -3,6 +3,7 @@ package main
 import (
 	"log"
 
+	_ "army/docs"
 	"army/internal/app/config"
 	"army/internal/app/dsn"
 	"army/internal/app/handler"
@@ -10,8 +11,19 @@ import (
 	"army/internal/pkg"
 
 	"github.com/gin-gonic/gin"
+	swaggerFiles "github.com/swaggo/files"
+	ginSwagger "github.com/swaggo/gin-swagger"
 )
 
+// @title Army March API
+// @version 1.0
+// @description API проекта «Армейский марш».
+// @host localhost:8081
+// @BasePath /
+// @schemes http
+// @securityDefinitions.apikey BearerAuth
+// @in header
+// @name Authorization
 func main() {
 	cfg, err := config.NewConfig()
 	if err != nil {
@@ -31,6 +43,7 @@ func main() {
 
 	router := gin.Default()
 	h := handler.New(repo)
+	router.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
 
 	app := pkg.NewApp(cfg, router, h)
 	app.RunApp()

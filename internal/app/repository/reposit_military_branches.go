@@ -183,6 +183,59 @@ func (r *Repository) DeleteMilitaryBranch(id int64) error {
 
 	return nil
 }
+func (r *Repository) PublishMilitaryBranchForUser(
+	id int64,
+	creatorID int64,
+	description string,
+	speedPlain int,
+	food int,
+) error {
+	result := r.db.Model(&ds.MilitaryBranch{}).
+		Where(
+			"id = ? AND creator_id = ? AND status = ?",
+			id, creatorID, "черновик",
+		).
+		Updates(map[string]interface{}{
+			"description": description,
+			"speed_plain": speedPlain,
+			"food":        food,
+			"status":      "опубликован",
+			"formed_at":   time.Now(),
+		})
+
+	if result.Error != nil {
+		return result.Error
+	}
+
+	if result.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+
+	return nil
+}
+
+// Удаление записи только её владельцем через API
+func (r *Repository) DeleteMilitaryBranchForUser(
+	id int64,
+	creatorID int64,
+) error {
+	result := r.db.Model(&ds.MilitaryBranch{}).
+		Where(
+			"id = ? AND creator_id = ? AND status != ?",
+			id, creatorID, "удален",
+		).
+		Update("status", "удален")
+
+	if result.Error != nil {
+		return result.Error
+	}
+
+	if result.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+
+	return nil
+}
 
 func (r *Repository) GetLikesCount(militaryBranchID int64) (int, error) {
 	var count int64
@@ -197,6 +250,20 @@ func (r *Repository) GetLikesCount(militaryBranchID int64) (int, error) {
 	}
 
 	return int(count), nil
+}
+func (r *Repository) IsLiked(userID int64, militaryBranchID int64) (bool, error) {
+	var count int64
+
+	err := r.db.
+		Table("military_branch_likes").
+		Where("user_id = ? AND military_branch_id = ?", userID, militaryBranchID).
+		Count(&count).Error
+
+	if err != nil {
+		return false, err
+	}
+
+	return count > 0, nil
 }
 
 func (r *Repository) CreateLike(like *ds.MilitaryBranchLike) error {
@@ -273,4 +340,14 @@ func (r *Repository) UploadFile(
 	}
 
 	return fileName, nil
+}
+func (r *Repository) GetUserByLogin(login string) (*ds.User, error) {
+	var user ds.User
+
+	err := r.db.Where("login = ?", login).First(&user).Error
+	if err != nil {
+		return nil, err
+	}
+
+	return &user, nil
 }
