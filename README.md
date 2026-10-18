@@ -9,17 +9,17 @@ REST API для работы с родами войск.
 
 | Метод | URL | Назначение |
 |---|---|---|
-| GET | /api/military_branches | Получение опубликованных военных веток |
-| GET | /api/military_branches?speed=4 | Получение веток с фильтрацией по скорости |
-| POST | /api/military_branches | Создание новой военной ветки |
+| GET | /api/military_branches?speed=100 | список услуг с фильтром |
+| GET | /api/feed | лента услуг |
 | GET | /api/military_branches/draft | Получение черновика текущего пользователя |
-| GET | /api/military_branches/feed | Получение ленты опубликованных веток |
-| GET | /api/military_branches/:id | Получение военной ветки |
-| GET | /api/military_branches/:id?next=true | Получение следующей опубликованной ветки |
+| POST | /api/military_branches | создать услугу с изображением и видео |
 | POST | /api/military_branches/:id/like | Добавление или удаление лайка |
+| POST | /api/users | Регистрация пользователя |
+| POST | /api/auth | Заглушка аутентификации |
+| POST | /api/logout | Заглушка деавторизации |
 | PUT | /api/military_branches/:id | Публикация военной ветки |
 | DELETE | /api/military_branches/:id | Удаление военной ветки |
-| POST | /api/users | Регистрация пользователя |
+
 
 ## Таблицы базы данных
 
