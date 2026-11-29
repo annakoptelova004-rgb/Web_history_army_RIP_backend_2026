@@ -35,7 +35,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/handler.LoginRequest"
+                            "$ref": "#/definitions/internal_app_handler.LoginRequest"
                         }
                     }
                 ],
@@ -121,7 +121,7 @@ const docTemplate = `{
                         "schema": {
                             "type": "array",
                             "items": {
-                                "$ref": "#/definitions/handler.MilitaryBranchSerializer"
+                                "$ref": "#/definitions/internal_app_handler.MilitaryBranchSerializer"
                             }
                         }
                     },
@@ -354,11 +354,32 @@ const docTemplate = `{
                         "description": "Описание военной ветки",
                         "name": "description",
                         "in": "formData"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Скорость на равнине, км/день",
+                        "name": "speed_plain",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Питание, кг/день",
+                        "name": "food",
+                        "in": "formData",
+                        "required": true
                     }
                 ],
                 "responses": {
                     "200": {
                         "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
@@ -503,7 +524,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/handler.RegisterUserRequest"
+                            "$ref": "#/definitions/internal_app_handler.RegisterUserRequest"
                         }
                     }
                 ],
@@ -534,7 +555,7 @@ const docTemplate = `{
         }
     },
     "definitions": {
-        "handler.LoginRequest": {
+        "internal_app_handler.LoginRequest": {
             "type": "object",
             "properties": {
                 "login": {
@@ -547,7 +568,7 @@ const docTemplate = `{
                 }
             }
         },
-        "handler.MilitaryBranchSerializer": {
+        "internal_app_handler.MilitaryBranchSerializer": {
             "type": "object",
             "properties": {
                 "created_at": {
@@ -588,7 +609,7 @@ const docTemplate = `{
                 }
             }
         },
-        "handler.RegisterUserRequest": {
+        "internal_app_handler.RegisterUserRequest": {
             "type": "object",
             "properties": {
                 "login": {

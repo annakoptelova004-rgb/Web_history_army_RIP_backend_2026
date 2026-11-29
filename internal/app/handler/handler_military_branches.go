@@ -3,6 +3,7 @@ package handler
 import (
 	"army/internal/app/ds"
 	"army/internal/app/repository"
+	"fmt"
 	"strconv"
 
 	"github.com/gin-gonic/gin"
@@ -303,7 +304,10 @@ func (h *Handler) PublishMilitaryBranch(c *gin.Context) {
 // @Produce json
 // @Param id path integer true "ID военной ветки"
 // @Param description formData string false "Описание военной ветки"
+// @Param speed_plain formData integer true "Скорость на равнине, км/день"
+// @Param food formData integer true "Питание, кг/день"
 // @Success 200 {object} map[string]interface{}
+// @Failure 400 {object} map[string]interface{}
 // @Failure 401 {object} map[string]interface{}
 // @Failure 404 {object} map[string]interface{}
 // @Security BearerAuth
@@ -338,8 +342,30 @@ func (h *Handler) PublishMilitaryBranchAPI(c *gin.Context) {
 
 	description := c.PostForm("description")
 
+	speedPlain, err := strconv.Atoi(c.PostForm("speed_plain"))
+	if err != nil || speedPlain < 0 {
+		c.JSON(400, gin.H{
+			"status":  "fail",
+			"message": "Некорректная скорость на равнине",
+		})
+		return
+	}
+
+	food, err := strconv.Atoi(c.PostForm("food"))
+	if err != nil || food < 0 {
+		c.JSON(400, gin.H{
+			"status":  "fail",
+			"message": "Некорректное значение питания",
+		})
+		return
+	}
+
 	err = h.repository.PublishMilitaryBranchForUser(
-		id, currentUserID, description, 0, 0,
+		id,
+		currentUserID,
+		description,
+		speedPlain,
+		food,
 	)
 	if err != nil {
 		c.JSON(404, gin.H{
@@ -624,7 +650,7 @@ func (h *Handler) GetMilitaryFeedAPI(c *gin.Context) {
 		})
 		return
 	}
-
+	fmt.Println("DEBUG: currentUserID =", currentUserID)
 	branches, err := h.repository.GetMilitaryBranches()
 	if err != nil {
 		c.JSON(500, gin.H{
@@ -638,6 +664,12 @@ func (h *Handler) GetMilitaryFeedAPI(c *gin.Context) {
 
 	for _, branch := range branches {
 		item := NewMilitaryBranchSerializer(branch)
+
+		if branch.CreatorID == currentUserID {
+			item.IsCreator = 1
+		} else {
+			item.IsCreator = 0
+		}
 
 		liked, err := h.repository.IsLiked(currentUserID, branch.ID)
 		if err != nil {

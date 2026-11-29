@@ -1,6 +1,6 @@
 basePath: /
 definitions:
-  handler.LoginRequest:
+  internal_app_handler.LoginRequest:
     properties:
       login:
         example: anna_lab4
@@ -9,7 +9,7 @@ definitions:
         example: Lab4Test2026!
         type: string
     type: object
-  handler.MilitaryBranchSerializer:
+  internal_app_handler.MilitaryBranchSerializer:
     properties:
       created_at:
         type: string
@@ -36,7 +36,7 @@ definitions:
       video:
         type: string
     type: object
-  handler.RegisterUserRequest:
+  internal_app_handler.RegisterUserRequest:
     properties:
       login:
         example: anna_new
@@ -63,7 +63,7 @@ paths:
         name: request
         required: true
         schema:
-          $ref: '#/definitions/handler.LoginRequest'
+          $ref: '#/definitions/internal_app_handler.LoginRequest'
       produces:
       - application/json
       responses:
@@ -121,7 +121,7 @@ paths:
           description: OK
           schema:
             items:
-              $ref: '#/definitions/handler.MilitaryBranchSerializer'
+              $ref: '#/definitions/internal_app_handler.MilitaryBranchSerializer'
             type: array
         "400":
           description: Неверное значение скорости
@@ -256,11 +256,26 @@ paths:
         in: formData
         name: description
         type: string
+      - description: Скорость на равнине, км/день
+        in: formData
+        name: speed_plain
+        required: true
+        type: integer
+      - description: Питание, кг/день
+        in: formData
+        name: food
+        required: true
+        type: integer
       produces:
       - application/json
       responses:
         "200":
           description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
           schema:
             additionalProperties: true
             type: object
@@ -372,7 +387,7 @@ paths:
         name: request
         required: true
         schema:
-          $ref: '#/definitions/handler.RegisterUserRequest'
+          $ref: '#/definitions/internal_app_handler.RegisterUserRequest'
       produces:
       - application/json
       responses:
